@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { profile, enquiryOptions, services, techStackSummary } from "@/lib/data";
 
@@ -22,32 +22,80 @@ function CopyBtn({ text }) {
 }
 
 const tiles = [
-  { cls: "lime wide", ico: "mail", label: "Email", value: profile.email, href: `mailto:${profile.email}`, copy: true },
+  { cls: "lime", ico: "mail", label: "Email", value: profile.email, href: `mailto:${profile.email}`, copy: true },
   { cls: "orange", ico: "phone", label: "Phone", value: profile.phone, href: `tel:${profile.phone}`, copy: true },
   { cls: "white", ico: "in", label: "LinkedIn", value: "Srusti Saranjana Pradhan", href: profile.linkedin, external: true },
-  { cls: "dark wide", ico: "pin", label: "Based in", value: profile.location },
+  { cls: "dark", ico: "pin", label: "Based in", value: profile.location },
 ];
 
 const EMPTY = { name: "", email: "", phone: "", company: "", intent: "", company_hp: "" };
 
+function OutlinedField({ id, label, optional, value, errorId, isInvalid, ...inputProps }) {
+  const ghost = (
+    <span className="ct-ghost">
+      {label}
+      {optional && <em>(optional)</em>}
+    </span>
+  );
+  return (
+    <div className={`ct-outlined${value ? " filled" : ""}`}>
+      <label htmlFor={id}>
+        {label}
+        {optional && <em>(optional)</em>}
+      </label>
+      <input
+        id={id}
+        value={value}
+        aria-invalid={isInvalid ? "true" : undefined}
+        aria-describedby={isInvalid && errorId ? errorId : undefined}
+        {...inputProps}
+      />
+      <span className="ct-ring" aria-hidden="true">
+        <span className="ct-r-left" />
+        <span className="ct-r-gap">{ghost}</span>
+        <span className="ct-r-right" />
+      </span>
+      <span className="ct-frame" aria-hidden="true">
+        <span className="ct-left" />
+        <span className="ct-gap">{ghost}</span>
+        <span className="ct-right" />
+      </span>
+    </div>
+  );
+}
+
 function Form() {
+  const baseId = useId();
+  const formRef = useRef(null);
   const [status, setStatus] = useState("idle"); // idle | sending | sent | mailto | error
   const [err, setErr] = useState("");
+  const [invalid, setInvalid] = useState("");
   const [d, setD] = useState(EMPTY);
-  const set = (k, v) => { setD((x) => ({ ...x, [k]: v })); setErr(""); };
+  const set = (k, v) => {
+    setD((x) => ({ ...x, [k]: v }));
+    setErr("");
+    setInvalid((cur) => (cur === k ? "" : cur));
+  };
 
   const validate = () => {
-    if (!d.name.trim()) return "Please enter your name.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) return "Please enter a valid email.";
-    if (d.phone.replace(/\D/g, "").length < 7) return "Please enter a valid phone number.";
-    if (!d.intent) return "Please select one option for what you're looking for.";
-    return "";
+    if (!d.name.trim()) return { field: "name", msg: "Please enter your name." };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) return { field: "email", msg: "Please enter a valid email." };
+    if (d.phone.replace(/\D/g, "").length < 7) return { field: "phone", msg: "Please enter a valid phone number." };
+    if (!d.intent) return { field: "intent", msg: "Please select one option for what you're looking for." };
+    return null;
   };
 
   const submit = async (e) => {
     e.preventDefault();
-    const m = validate();
-    if (m) return setErr(m);
+    const issue = validate();
+    if (issue) {
+      setInvalid(issue.field);
+      setErr(issue.msg);
+      const target = formRef.current?.querySelector(`[name="${issue.field}"], [data-field="${issue.field}"] [role="radio"]`);
+      target?.focus();
+      return;
+    }
+    setInvalid("");
     setStatus("sending"); setErr("");
     try {
       const res = await fetch("/api/contact", {
@@ -76,12 +124,13 @@ function Form() {
     }
   };
 
-  const reset = () => { setD(EMPTY); setStatus("idle"); setErr(""); };
+  const reset = () => { setD(EMPTY); setStatus("idle"); setErr(""); setInvalid(""); };
   const done = status === "sent" || status === "mailto";
   const first = d.name.trim().split(" ")[0];
+  const errId = `${baseId}-err`;
 
   return (
-    <motion.div className="form-card" {...up(0.15)}>
+    <motion.div className="form-card" id="start-project" {...up(0.15)}>
       <AnimatePresence mode="wait">
         {done ? (
           <motion.div key="ok" className="form-ok" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: "spring", stiffness: 160, damping: 16 }}>
@@ -95,36 +144,75 @@ function Form() {
         ) : (
           <motion.div key="form" exit={{ opacity: 0 }} className="ct-form-wrap">
             <div className="form-head">
-              <h3>Get in touch</h3>
+              <h3 id={`${baseId}-head`}>Get in touch</h3>
               <p>Fill in your contact details and choose what you need.</p>
             </div>
 
-            <form onSubmit={submit} className="ct-form" noValidate>
+            <form ref={formRef} onSubmit={submit} className="ct-form" aria-labelledby={`${baseId}-head`} noValidate>
               <div className="row2">
-                <label className="field">
-                  <span>Your name</span>
-                  <input value={d.name} onChange={(e) => set("name", e.target.value)} maxLength={100} placeholder="Jane Doe" autoComplete="name" required />
-                </label>
-                <label className="field">
-                  <span>Email</span>
-                  <input type="email" value={d.email} onChange={(e) => set("email", e.target.value)} maxLength={200} placeholder="jane@company.com" autoComplete="email" required />
-                </label>
+                <OutlinedField
+                  id={`${baseId}-name`}
+                  name="name"
+                  label="Your name"
+                  value={d.name}
+                  onChange={(e) => set("name", e.target.value)}
+                  maxLength={100}
+                  placeholder="Jane Doe"
+                  autoComplete="name"
+                  isInvalid={invalid === "name"}
+                  errorId={errId}
+                  required
+                />
+                <OutlinedField
+                  id={`${baseId}-email`}
+                  name="email"
+                  type="email"
+                  label="Email"
+                  value={d.email}
+                  onChange={(e) => set("email", e.target.value)}
+                  maxLength={200}
+                  placeholder="jane@company.com"
+                  autoComplete="email"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  isInvalid={invalid === "email"}
+                  errorId={errId}
+                  required
+                />
               </div>
 
               <div className="row2">
-                <label className="field">
-                  <span>Phone number</span>
-                  <input type="tel" value={d.phone} onChange={(e) => set("phone", e.target.value)} maxLength={40} placeholder="+91 98765 43210" autoComplete="tel" required />
-                </label>
-                <label className="field">
-                  <span>Company name <em>(optional)</em></span>
-                  <input value={d.company} onChange={(e) => set("company", e.target.value)} maxLength={150} placeholder="Company name" autoComplete="organization" />
-                </label>
+                <OutlinedField
+                  id={`${baseId}-phone`}
+                  name="phone"
+                  type="tel"
+                  label="Phone number"
+                  value={d.phone}
+                  onChange={(e) => set("phone", e.target.value)}
+                  maxLength={40}
+                  placeholder="+91 98765 43210"
+                  autoComplete="tel"
+                  isInvalid={invalid === "phone"}
+                  errorId={errId}
+                  required
+                />
+                <OutlinedField
+                  id={`${baseId}-company`}
+                  name="company"
+                  label="Company name"
+                  optional
+                  value={d.company}
+                  onChange={(e) => set("company", e.target.value)}
+                  maxLength={150}
+                  placeholder="Company name"
+                  autoComplete="organization"
+                />
               </div>
 
-              <div className="field">
-                <span>What are you looking for? <em>(select one)</em></span>
-                <div className="chips" role="radiogroup" aria-label="What are you looking for?">
+              <div className="field" data-field="intent">
+                <span id={`${baseId}-intent`}>What are you looking for? <em>(select one)</em></span>
+                <div className="chips" role="radiogroup" aria-labelledby={`${baseId}-intent`} aria-describedby={invalid === "intent" && err ? errId : undefined}>
                   {enquiryOptions.map((o) => {
                     const on = d.intent === o;
                     return (
@@ -148,7 +236,7 @@ function Form() {
               <input tabIndex={-1} autoComplete="off" className="hp" aria-hidden="true" value={d.company_hp} onChange={(e) => set("company_hp", e.target.value)} />
 
               <AnimatePresence>
-                {err && <motion.p className="form-err" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>{err}{status === "error" && <> You can also email <a href={`mailto:${profile.email}`}>{profile.email}</a>.</>}</motion.p>}
+                {err && <motion.p id={errId} role="alert" className="form-err" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>{err}{status === "error" && <> You can also email <a href={`mailto:${profile.email}`}>{profile.email}</a>.</>}</motion.p>}
               </AnimatePresence>
 
               <motion.button type="submit" className="send" disabled={status === "sending"} whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
@@ -176,34 +264,46 @@ export default function Contact() {
           <div className="ct-grid">
             <div className="ct-tiles">
               <motion.p className="ct-intro" {...up()}>Looking to hire, collaborate, or work together? Leave your details or reach me directly.</motion.p>
-              {tiles.map((t, i) => {
-                const inner = (
-                  <>
-                    <div className="tile-ico">{Ico[t.ico]}</div>
-                    <div><small>{t.label}</small><b>{t.value}</b></div>
-                  </>
-                );
-                return (
-                  <motion.div key={t.label} className={`tile ${t.cls}`} {...up(0.08 * i)} whileHover={t.href ? { y: -6 } : undefined} whileTap={t.href ? { scale: 0.97 } : undefined}>
-                    {t.href ? (
-                      <a className="tile-main" href={t.href} target={t.external ? "_blank" : undefined} rel="noreferrer">{inner}<span className="go">↗</span></a>
-                    ) : <div className="tile-main">{inner}</div>}
-                    {t.copy && <CopyBtn text={t.value} />}
-                  </motion.div>
-                );
-              })}
-              <motion.div className="tile services wide" {...up(0.3)}>
-                <small>What I can build for you</small>
-                <p className="svc-sub">From concept to launch, across every layer.</p>
-                <div className="svc">{services.map((x) => <span key={x}>{x}</span>)}</div>
-                <div className="svc-stack">
-                  <small>Tech Stack</small>
-                  <p>{techStackSummary}</p>
-                </div>
-              </motion.div>
+              <div className="ct-rows">
+                {[tiles.slice(0, 2), tiles.slice(2, 4)].map((row, r) => (
+                  <div className="ct-row" key={r}>
+                    {row.map((t, i) => {
+                      const inner = (
+                        <>
+                          <div className="tile-ico">{Ico[t.ico]}</div>
+                          <div className="tile-text"><small>{t.label}</small><b>{t.value}</b></div>
+                        </>
+                      );
+                      return (
+                        <motion.div key={t.label} className={`tile ${t.cls}`} {...up(0.08 * (r * 2 + i))} whileHover={t.href ? { y: -6 } : undefined} whileTap={t.href ? { scale: 0.97 } : undefined}>
+                          {t.href ? (
+                            <a className="tile-main" href={t.href} target={t.external ? "_blank" : undefined} rel="noreferrer">{inner}<span className="go">↗</span></a>
+                          ) : <div className="tile-main">{inner}</div>}
+                          {t.copy && <CopyBtn text={t.value} />}
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
             <Form />
           </div>
+
+          <motion.div className="cta-card" {...up(0.1)}>
+            <div className="cta-main">
+              <small>What I can build for you</small>
+              <h3>From concept to launch,<br />across every layer.</h3>
+              <div className="svc">{services.map((x) => <span key={x}>{x}</span>)}</div>
+            </div>
+            <div className="cta-side">
+              <div className="svc-stack">
+                <small>Tech Stack</small>
+                <p>{techStackSummary}</p>
+              </div>
+              <a href="#start-project" className="cta-btn">Start a project <span aria-hidden="true">→</span></a>
+            </div>
+          </motion.div>
         </div>
       </section>
       <footer className="foot"><span>© {profile.name}</span><span>Built with Next.js &amp; Framer Motion</span></footer>
