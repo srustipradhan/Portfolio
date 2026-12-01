@@ -28,6 +28,31 @@ const tiles = [
   { cls: "dark", ico: "pin", label: "Based in", value: profile.location },
 ];
 
+const stroke = { fill: "none", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" };
+const SERVICE_ICONS = [
+  <svg key="phone" viewBox="0 0 24 24" {...stroke}><rect x="7" y="2.5" width="10" height="19" rx="2.2" /><path d="M11 18.5h2" /></svg>,
+  <svg key="tablet" viewBox="0 0 24 24" {...stroke}><rect x="4" y="3" width="16" height="18" rx="2.4" /><path d="M10.5 18h3" /></svg>,
+  <svg key="laptop" viewBox="0 0 24 24" {...stroke}><rect x="4" y="5" width="16" height="11" rx="1.6" /><path d="M2.5 19h19" /></svg>,
+  <svg key="layers" viewBox="0 0 24 24" {...stroke}><path d="M12 3 3 8l9 5 9-5-9-5Z" /><path d="m3 12.5 9 5 9-5" /><path d="m3 16.5 9 5 9-5" /></svg>,
+  <svg key="database" viewBox="0 0 24 24" {...stroke}><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8" /><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13" /><path d="M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8" /></svg>,
+  <svg key="cloud" viewBox="0 0 24 24" {...stroke}><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.9 8.6 4.7 4.7 0 0 1 17 18H7Z" /></svg>,
+  <svg key="bag" viewBox="0 0 24 24" {...stroke}><path d="M5 8h14l-1 12.5H6L5 8Z" /><path d="M9 8V6.5a3 3 0 0 1 6 0V8" /></svg>,
+];
+
+const CODE_ICON = <svg key="code" viewBox="0 0 24 24" {...stroke}><path d="m8.5 7-5 5 5 5" /><path d="m15.5 7 5 5-5 5" /><path d="m13.5 5-3 14" /></svg>;
+const buildItems = [
+  { icon: SERVICE_ICONS[0], label: ["Mobile", "Apps"] },
+  { icon: SERVICE_ICONS[2], label: ["Web", "Apps"] },
+  { icon: SERVICE_ICONS[3], label: ["Backend", "Development"] },
+  { icon: CODE_ICON, label: ["APIs & DB", "Integration"] },
+  { icon: SERVICE_ICONS[5], label: ["Cloud", "Deployment"] },
+  { icon: SERVICE_ICONS[6], label: ["App Store &", "Play Store"] },
+];
+
+const Sparkle = ({ className }) => (
+  <svg className={className} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0 14.2 9.8 24 12 14.2 14.2 12 24 9.8 14.2 0 12 9.8 9.8Z" fill="currentColor" /></svg>
+);
+
 const EMPTY = { name: "", email: "", phone: "", company: "", intent: "", company_hp: "" };
 
 function OutlinedField({ id, label, optional, value, errorId, isInvalid, ...inputProps }) {
@@ -130,7 +155,7 @@ function Form() {
   const errId = `${baseId}-err`;
 
   return (
-    <motion.div className="form-card" id="start-project" {...up(0.15)}>
+    <motion.div className="form-card" id="start-project" data-scroll-offset="112" {...up(0.15)}>
       <AnimatePresence mode="wait">
         {done ? (
           <motion.div key="ok" className="form-ok" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: "spring", stiffness: 160, damping: 16 }}>
@@ -290,18 +315,36 @@ export default function Contact() {
             <Form />
           </div>
 
-          <motion.div className="cta-card" {...up(0.1)}>
-            <div className="cta-main">
-              <small>What I can build for you</small>
-              <h3>From concept to launch,<br />across every layer.</h3>
-              <div className="svc">{services.map((x) => <span key={x}>{x}</span>)}</div>
-            </div>
-            <div className="cta-side">
-              <div className="svc-stack">
-                <small>Tech Stack</small>
-                <p>{techStackSummary}</p>
+          <motion.div className="cap" {...up(0.1)}>
+            <svg className="cap-deco" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <ellipse cx="900" cy="150" rx="330" ry="150" fill="none" stroke="rgba(244,241,234,.035)" strokeWidth="1.5" transform="rotate(-18 900 150)" />
+              <ellipse cx="930" cy="160" rx="300" ry="120" fill="none" stroke="rgba(244,241,234,.02)" strokeWidth="1.5" transform="rotate(-18 930 160)" />
+            </svg>
+            <div className="cap-grid">
+              <div className="cap-intro">
+                <div className="cap-label">What I can build for you</div>
+                <h3>From concept to launch,<em>across every layer.</em></h3>
               </div>
-              <a href="#start-project" className="cta-btn">Start a project <span aria-hidden="true">→</span></a>
+
+              <ul className="cap-services">
+                {buildItems.map((b) => (
+                  <li key={b.label.join(" ")} className="cap-item">
+                    {b.icon}
+                    <span>{b.label[0]}<br />{b.label[1]}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="cap-bottom">
+              <span className="cap-stack-title">Tech Stack</span>
+              <span className="cap-stack-line" aria-hidden="true" />
+              <ul className="cap-stack">
+                {techStackSummary.split(" · ").map((t) => <li key={t}>{t}</li>)}
+              </ul>
+              <a href="#start-project" className="cap-go" aria-label="Start a project">
+                <Sparkle className="cap-go-star" />
+              </a>
             </div>
           </motion.div>
         </div>

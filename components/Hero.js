@@ -26,7 +26,10 @@ export default function Hero() {
     <section className="hero" id="top" ref={ref}>
       <div className="hero-meta">
         <span>{profile.name}</span>
-        <span className="live"><i /> Available for freelance</span>
+        <div className="hero-meta-r">
+          <span className="live"><i /> Available for freelance</span>
+          <a className="hero-resume" href="https://drive.google.com/file/d/1hWtRqRg_Ui18Z6EhiOlPRP9-6NsEAZTX/view?usp=sharing" target="_blank" rel="noreferrer">Resume <span aria-hidden="true">↗</span></a>
+        </div>
       </div>
 
       <div className="hero-lines">
